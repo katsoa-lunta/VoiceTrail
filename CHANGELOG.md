@@ -1,5 +1,28 @@
 # 变更日志
 
+## [0.2.0] - 2026-12-05
+
+### 新增
+- 接通 faster-whisper 真实转写后端：默认 small 模型、CPU int8 量化、模型缓存到
+  `~/.cache/voicetrail/models/`，分段结果保持惰性迭代并流式落盘。
+- `transcribe --backend local|whisper` 后端选择，以及 `--whisper-model`、`--language`
+  参数；默认 local 保持零依赖、完全离线，原 `--transcriber` 保留为兼容别名。
+- whisper 自动分离策略：优先 pyannote，不可用时警告并降级为单说话人
+  `SPEAKER_00`；新增 `--diarizer single` 显式选择，真实转写无需 fixture 元数据即可
+  走完整解码、转写、分离、合并 JSONL 管线。
+- pyannote 从 `HF_TOKEN` 读取 Hugging Face 授权，README 补充模型条款、令牌配置与
+  显式失败/自动降级的区别；本版本未对 pyannote 做真实验证。
+- 后端选择、whisper 配置、护栏与单说话人降级的离线回归；真实 whisper 集成测试仅在
+  `VOICETRAIL_TESTS_ALLOW_MODELS=1` 时运行，默认 skip。
+
+### 修复
+- `[asr]` 增加 `av>=11,<19` 兼容约束，避免 faster-whisper 1.2.1 搭配 PyAV 19 时
+  因 `av.open()` 的 `metadata_errors` 参数已移除而无法解码音频。
+
+### 文档
+- 版本升级为 0.2.0；README 明确真实模型首次下载需要联网，但音频与转写文本不上传，
+  并补充模型缓存、镜像、真实后端与真实集成测试用法。
+
 ## [0.1.0] - 2026-11-29
 
 ### 新增

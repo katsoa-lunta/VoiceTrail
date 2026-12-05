@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .backends import get_diarizer, get_transcriber
+from .backends.single import SingleSpeakerDiarizer
 from .decode import decoded_wav_path
 from .diarize import Diarizer
 from .logging_utils import get_logger, log_segment
@@ -30,6 +31,21 @@ class PipelineSummary:
     duration: float
 
 
+def _automatic_diarizer(transcriber: Transcriber, logger: logging.Logger) -> Diarizer:
+    """为转写后端选择分离器；真实转写在 pyannote 不可用时明确降级。"""
+    if transcriber.name != "whisper":
+        return get_diarizer("local")
+    try:
+        return get_diarizer("pyannote")
+    except Exception as exc:
+        # 自动路径允许缺依赖、未授权或模型不可用；显式选择 pyannote 时仍原样报错。
+        logger.warning(
+            "pyannote 不可用（%s），已降级为单说话人模式；不执行声纹分离。",
+            type(exc).__name__,
+        )
+        return SingleSpeakerDiarizer()
+
+
 def run_pipeline(
     input_path: str | Path,
     output_path: str | Path,
@@ -40,14 +56,14 @@ def run_pipeline(
 ) -> PipelineSummary:
     """跑完整管线并返回摘要。
 
-    默认使用本地确定性后端；传 whisper / pyannote 后端会走真实模型，
-    受模型护栏约束（默认拦截）。
+    默认使用本地确定性后端。whisper 后端未显式传 diarizer 时，依次尝试
+    pyannote、单说话人降级；真实模型加载受模型护栏约束（默认拦截）。
     """
     input_path = Path(input_path)
     output_path = Path(output_path)
     logger = logger or get_logger()
     transcriber = transcriber or get_transcriber("local")
-    diarizer = diarizer or get_diarizer("local")
+    diarizer = diarizer or _automatic_diarizer(transcriber, logger)
 
     speakers: set[str] = set()
     duration = 0.0

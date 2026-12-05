@@ -4,16 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voicetrail"
-version = "0.1.0"
-description = "VoiceTrail：语音消息转写分析管线（单机自用，全程离线）"
+version = "0.2.0"
+description = "VoiceTrail：语音消息转写分析管线（单机自用，音频不出本机）"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6"]
-# 可选增强路径：真实模型后端，默认不安装、默认不启用
-asr = ["faster-whisper>=1.0.0"]
+# 可选增强路径：真实模型后端，默认不安装、默认不启用。
+# faster-whisper 1.2.1 仍调用 av.open(metadata_errors=...)；PyAV 19 已移除该参数。
+asr = ["faster-whisper>=1.1.0,<2", "av>=11,<19"]
 diarization = ["pyannote-audio>=3.3.0"]
 
 [project.scripts]

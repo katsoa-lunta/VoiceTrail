@@ -1,9 +1,8 @@
-"""faster-whisper 转写后端（可选增强路径，默认不启用）。
+"""faster-whisper 真实转写后端。
 
-真实模型权重不进仓库：首次运行下载到模型缓存目录（见 cache.py）。
-GPU 不是必需的，有 CUDA 自动用，没有回退 CPU 量化推理。
-默认环境（含 CI）不安装 faster-whisper，本模块也不会被触发；
-即使装了，模型加载仍受 modelguard 护栏约束。
+模型权重只写入本机模型缓存目录（见 :mod:`voicetrail.cache`），不会进入仓库。
+默认使用适合中文场景的 small 模型，并在 CPU 上以 int8 量化推理；调用方可改用
+base/tiny 等模型。faster-whisper 的分段结果保持惰性迭代，供管线逐段落盘。
 """
 
 from __future__ import annotations
@@ -15,13 +14,20 @@ from ..cache import model_cache_dir
 from ..modelguard import ensure_models_allowed
 from ..transcribe import TranscriptSegment
 
+DEFAULT_MODEL_SIZE = "small"
+
 
 class WhisperTranscriber:
-    """faster-whisper 转写后端：CTranslate2 量化推理，分段流式产出。"""
+    """faster-whisper 转写后端：本机 CPU int8 推理，分段流式产出。"""
 
     name = "whisper"
 
-    def __init__(self, model_size: str = "small") -> None:
+    def __init__(
+        self,
+        model_size: str = DEFAULT_MODEL_SIZE,
+        *,
+        language: str | None = None,
+    ) -> None:
         ensure_models_allowed("faster-whisper 模型加载")
         try:
             from faster_whisper import WhisperModel
@@ -29,12 +35,33 @@ class WhisperTranscriber:
             raise RuntimeError(
                 "未安装 faster-whisper，请先执行：pip install voicetrail[asr]"
             ) from exc
-        self._model = WhisperModel(model_size, download_root=str(model_cache_dir()))
+
+        # 固定 CPU/int8，避免有无 CUDA 导致结果与性能不可复现；中文单机场景以 small 起步。
+        cache_dir = model_cache_dir()
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        self.model_size = model_size
+        self.language = language
+        self._model = WhisperModel(
+            model_size,
+            device="cpu",
+            compute_type="int8",
+            download_root=str(cache_dir),
+        )
 
     def transcribe(self, wav_path: Path) -> Iterator[TranscriptSegment]:
-        # faster-whisper 的 segments 本身就是惰性迭代器，保持流式语义。
-        segments, _info = self._model.transcribe(str(wav_path))
+        """逐段转写 WAV；首次加载时仅下载模型，不上传音频或转写文本。"""
+        # segments 是 faster-whisper 的惰性迭代器，不能在这里转成 list。
+        segments, _info = self._model.transcribe(
+            str(wav_path),
+            language=self.language,
+            beam_size=5,
+            vad_filter=True,
+        )
         for seg in segments:
-            yield TranscriptSegment(
-                start=float(seg.start), end=float(seg.end), text=seg.text.strip()
-            )
+            text = seg.text.strip()
+            if text:
+                yield TranscriptSegment(
+                    start=float(seg.start),
+                    end=float(seg.end),
+                    text=text,
+                )
