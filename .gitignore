@@ -18,6 +18,7 @@
 .cache/
 outputs/
 web_outputs/
+docs/.demo/
 
 # Python
 __pycache__/

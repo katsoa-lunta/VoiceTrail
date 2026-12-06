@@ -16,6 +16,7 @@ dev = ["ruff>=0.6"]
 # faster-whisper 1.2.1 仍调用 av.open(metadata_errors=...)；PyAV 19 已移除该参数。
 asr = ["faster-whisper>=1.1.0,<2", "av>=11,<19"]
 diarization = ["pyannote-audio>=3.3.0"]
+demo = ["Pillow>=10"]
 
 [project.scripts]
 voicetrail = "voicetrail.cli:main"
