@@ -70,6 +70,7 @@ def write_jsonl_stream(out: TextIO, segments: Iterable[MergedSegment]) -> int:
 
 
 def write_jsonl_file(path: str | Path, segments: Iterable[MergedSegment]) -> int:
-    """打开输出文件并流式写入全部分段。"""
+    """打开输出文件并流式写入全部分段；自动创建父目录。"""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as out:
         return write_jsonl_stream(out, segments)
